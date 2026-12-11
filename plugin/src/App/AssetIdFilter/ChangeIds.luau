@@ -133,6 +133,62 @@ local function setSpecialMesh(specialMesh: SpecialMesh, oldId: number, newId: nu
     specialMesh.MeshId = string.gsub(specialMesh.MeshId, tostring(oldId), tostring(newId))
 end
 
+local imageProperties: { [string]: { string } } = {
+    Decal = { "Texture" },
+    Texture = { "Texture" },
+    ImageLabel = { "Image" },
+    ImageButton = { "Image" },
+    ParticleEmitter = { "Texture" },
+    Trail = { "Texture" },
+    Beam = { "Texture" },
+    Fire = { "Texture" },
+    Smoke = { "Texture" },
+    SurfaceAppearance = { "ColorMap", "MetalnessMap", "NormalMap", "RoughnessMap" },
+    Sky = { "SkyboxBk", "SkyboxDn", "SkyboxFt", "SkyboxLf", "SkyboxRt", "SkyboxUp" },
+    MeshPart = { "TextureID" },
+    SpecialMesh = { "TextureId" },
+}
+
+local function setImageIds(instance: any, oldId: number, newId: number)
+    local properties = imageProperties[instance.ClassName]
+    if not properties then return end
+    for _, propertyName in properties do
+        local success, value = pcall(function()
+            return instance[propertyName]
+        end)
+        if not success then continue end
+
+        if typeof(value) == "string" then
+            local replaced = string.gsub(value, tostring(oldId), tostring(newId))
+            pcall(function() instance[propertyName] = replaced end)
+        elseif typeof(value) == "Content" then
+            local uriSuccess, uri = pcall(function()
+                return value.Uri
+            end)
+            if uriSuccess and typeof(uri) == "string" then
+                local replaced = string.gsub(uri, tostring(oldId), tostring(newId))
+                pcall(function() instance[propertyName] = Content.fromUri(replaced) end)
+            end
+        end
+    end
+end
+
+local function setMeshPartImageId(meshPart: MeshPart, oldId: number, newId: number)
+    if tonumber(string.match(meshPart.MeshId, "%d+")) == oldId then
+        setMeshPart(meshPart, oldId, newId)
+    else
+        setImageIds(meshPart, oldId, newId)
+    end
+end
+
+local function setSpecialMeshImageId(specialMesh: SpecialMesh, oldId: number, newId: number)
+    if tonumber(string.match(specialMesh.MeshId, "%d+")) == oldId then
+        setSpecialMesh(specialMesh, oldId, newId)
+    else
+        setImageIds(specialMesh, oldId, newId)
+    end
+end
+
 local instanceIdSetters = {
     Animation = setAnimationId,
     Sound = setSoundId,
@@ -145,6 +201,12 @@ local instanceIdSetters = {
     MeshPart = setMeshPart,
     SpecialMesh = setSpecialMesh,
 }
+
+for className in imageProperties do
+    instanceIdSetters[className] = setImageIds
+end
+instanceIdSetters.MeshPart = setMeshPartImageId
+instanceIdSetters.SpecialMesh = setSpecialMeshImageId
 
 return function(filteredIds: { [number]: { Instance } }, idsToChange: { IdPair })
     local waitGroup = WaitGroup.new()

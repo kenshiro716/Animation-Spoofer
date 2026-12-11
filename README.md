@@ -27,7 +27,12 @@ Join the [discord](https://discord.gg/XTEtUqPTat) and interact with the communit
 
 - Animations
 - Audio (paid, join discord)
+- Images (requires an Open Cloud API key with asset write access)
 - Meshes (paid)
+
+The Image tab reuploads image assets referenced by decals, GUI images, textures, particle effects, beams, trails, surface appearances, skies, and mesh textures. Configure `api_key_file` in `config.ini` to point to a Roblox Open Cloud API key file. The API key must have asset write access for the user or group that owns the place.
+
+New images are created with Open Use privacy so the place can use them. Only reupload images you own or have permission to reuse.
 
 ## Contributing
 

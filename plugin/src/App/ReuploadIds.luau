@@ -82,7 +82,7 @@ function getGameInfo(): (boolean, number, number)
     return isGroup, creatorInfo.CreatorTargetId, placeId
 end
 
-return function(plugin: Plugin, ui: UiLibrary.Ui, filterOptions: AssetIdFilter.FilterOptions, assetType: "Animation" | "Sound" | "Mesh", placeArray: { number }?)
+return function(plugin: Plugin, ui: UiLibrary.Ui, filterOptions: AssetIdFilter.FilterOptions, assetType: "Animation" | "Sound" | "Image" | "Mesh", placeArray: { number }?)
     if busy then
         ui:Notify("Notification", "Plugin is busy.")
         return 

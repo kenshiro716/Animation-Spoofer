@@ -63,6 +63,62 @@ local function getSpecialMesh(specialMesh: SpecialMesh): { [number]: { Instance 
     return getId(specialMesh, string.match(specialMesh.MeshId, NUMBER_ONLY_FILTER))
 end
 
+local merge: (originalIdMap: { [number]: { Instance } }, otherIdMap: { [number]: { Instance } }) -> ()
+
+local imageProperties: { [string]: { string } } = {
+    Decal = { "Texture" },
+    Texture = { "Texture" },
+    ImageLabel = { "Image" },
+    ImageButton = { "Image" },
+    ParticleEmitter = { "Texture" },
+    Trail = { "Texture" },
+    Beam = { "Texture" },
+    Fire = { "Texture" },
+    Smoke = { "Texture" },
+    SurfaceAppearance = { "ColorMap", "MetalnessMap", "NormalMap", "RoughnessMap" },
+    Sky = { "SkyboxBk", "SkyboxDn", "SkyboxFt", "SkyboxLf", "SkyboxRt", "SkyboxUp" },
+    MeshPart = { "TextureID" },
+    SpecialMesh = { "TextureId" },
+}
+
+local function getImageIds(instance: any): { [number]: { Instance } }
+    local idMap = {}
+    local properties = imageProperties[instance.ClassName]
+    if not properties then return idMap end
+    for _, propertyName in properties do
+        local success, value = pcall(function()
+            return instance[propertyName]
+        end)
+        if not success then continue end
+
+        local imageUri: string?
+        if typeof(value) == "string" then
+            imageUri = value
+        elseif typeof(value) == "Content" then
+            local uriSuccess, uri = pcall(function()
+                return value.Uri
+            end)
+            if uriSuccess and typeof(uri) == "string" then
+                imageUri = uri
+            end
+        end
+        if imageUri then merge(idMap, getStringIds(instance, imageUri)) end
+    end
+    return idMap
+end
+
+local function getMeshPartImageIds(meshPart: MeshPart): { [number]: { Instance } }
+    local idMap = getMeshPart(meshPart)
+    merge(idMap, getImageIds(meshPart))
+    return idMap
+end
+
+local function getSpecialMeshImageIds(specialMesh: SpecialMesh): { [number]: { Instance } }
+    local idMap = getSpecialMesh(specialMesh)
+    merge(idMap, getImageIds(specialMesh))
+    return idMap
+end
+
 local instanceIdGetters: { [string]: (instance: any) -> { [number]: { Instance } } } = {
     Animation = getAnimationId,
     Sound = getSoundId,
@@ -75,6 +131,12 @@ local instanceIdGetters: { [string]: (instance: any) -> { [number]: { Instance }
     MeshPart = getMeshPart,
     SpecialMesh = getSpecialMesh,
 }
+
+for className in imageProperties do
+    instanceIdGetters[className] = getImageIds
+end
+instanceIdGetters.MeshPart = getMeshPartImageIds
+instanceIdGetters.SpecialMesh = getSpecialMeshImageIds
 
 local function createFilterMap(instanceFilter: { string }): {[string]: (instance: Instance) -> { [number]: { Instance } }}
     local filterMap = {} :: any -- yes my code getting lazy i apologize... v2.0.0 will do good code
@@ -91,7 +153,7 @@ local function createFilterMap(instanceFilter: { string }): {[string]: (instance
     return filterMap
 end
 
-local function merge(originalIdMap: { [number]: { Instance } }, otherIdMap: { [number]: { Instance } })
+merge = function(originalIdMap: { [number]: { Instance } }, otherIdMap: { [number]: { Instance } })
     for id, instanceArray in otherIdMap do
         local idInstances = originalIdMap[id]
         if not idInstances then
