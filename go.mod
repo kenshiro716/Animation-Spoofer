@@ -1,3 +1,3 @@
-module github.com/kenshiro716/Animation-Spoofer
+module github.com/kartFr/Asset-Reuploader
 
 go 1.21
