@@ -5,6 +5,11 @@ local UiLibrary = require("../../UiLibrary")
 local Selection = game:GetService("Selection")
 
 local imageClasses = {
+	"Image",
+	"StringValue",
+	"NumberValue",
+	"IntValue",
+	"LuaSourceContainer",
 	"Decal",
 	"Texture",
 	"ImageLabel",

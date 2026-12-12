@@ -43,6 +43,69 @@ local function getScriptIds(scriptInstance: Script | LocalScript | ModuleScript)
     return getStringIds(scriptInstance, scriptInstance.Source)
 end
 
+local imageContextTokens = {
+    "image", "texture", "decal", "colormap", "metalnessmap", "normalmap",
+    "roughnessmap", "skybox", "thumbnail", "icon", "portrait", "banner", "logo",
+}
+
+local function getImageScriptIds(scriptInstance: LuaSourceContainer): { [number]: { Instance } }
+    local source = scriptInstance.Source
+    local lowerSource = string.lower(source)
+    local idMap = {}
+
+    local function addId(digits: string)
+        local id = tonumber(digits)
+        if id and isValidId(id) and not idMap[id] then
+            idMap[id] = { scriptInstance }
+        end
+    end
+
+    -- Collect Roblox asset URLs anywhere in the source. The backend verifies the
+    -- asset type, so this also finds image IDs stored in shared modules/constants.
+    for _, marker in { "rbxassetid://", "asset/?id=", "assetid=" } do
+        local cursor = 1
+        while true do
+            local markerStart = string.find(lowerSource, marker, cursor, true)
+            if not markerStart then break end
+            local digitStart = markerStart + #marker
+            local digits = string.match(string.sub(source, digitStart, digitStart + 19), "^(%d+)")
+            if digits then
+                addId(digits)
+                cursor = digitStart + #digits
+            else
+                cursor = digitStart
+            end
+        end
+    end
+
+    local hasImageContext = false
+    for _, token in imageContextTokens do
+        if string.find(lowerSource, token, 1, true) then
+            hasImageContext = true
+            break
+        end
+    end
+    if hasImageContext then
+        local cursor = 1
+        while true do
+            local startAt, endAt, digits = string.find(source, "(%d+)", cursor)
+            if not startAt then break end
+            local id = tonumber(digits)
+            if id and isValidId(id) then
+                local context = string.sub(lowerSource, math.max(1, startAt - 128), math.min(#lowerSource, endAt + 128))
+                for _, token in imageContextTokens do
+                    if string.find(context, token, 1, true) then
+                        addId(digits)
+                        break
+                    end
+                end
+            end
+            cursor = endAt + 1
+        end
+    end
+    return idMap
+end
+
 local function getStringValueIds(strValue: StringValue): { [number]: { Instance } }
     return getStringIds(strValue, strValue.Value)
 end
@@ -140,11 +203,17 @@ instanceIdGetters.SpecialMesh = getSpecialMeshImageIds
 
 local function createFilterMap(instanceFilter: { string }): {[string]: (instance: Instance) -> { [number]: { Instance } }}
     local filterMap = {} :: any -- yes my code getting lazy i apologize... v2.0.0 will do good code
+    local imageScan = table.find(instanceFilter, "Image") ~= nil
     for _, className in instanceFilter do
         if className == "LuaSourceContainer" then
-            filterMap["LocalScript"] = getScriptIds
-            filterMap["ModuleScript"] = getScriptIds
-            filterMap["Script"] = getScriptIds
+            local scriptGetter = if imageScan then getImageScriptIds else getScriptIds
+            filterMap["LocalScript"] = scriptGetter
+            filterMap["ModuleScript"] = scriptGetter
+            filterMap["Script"] = scriptGetter
+        elseif className == "Image" then
+            for imageClass in imageProperties do
+                filterMap[imageClass] = getImageIds
+            end
         else
             assert(instanceIdGetters[className], `{className} is not a supported instance`)
             filterMap[className] = instanceIdGetters[className]

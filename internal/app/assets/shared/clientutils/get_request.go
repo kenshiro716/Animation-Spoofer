@@ -26,11 +26,16 @@ func GetRequest(c *roblox.Client, url string) (*bytes.Buffer, error) {
 			defer resp.Body.Close()
 
 			if resp.StatusCode != http.StatusOK {
+				if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= http.StatusInternalServerError {
+					return nil, &retry.ContinueRetry{Err: errors.New(resp.Status)}
+				}
 				return nil, &retry.ExitRetry{Err: errors.New(resp.Status)}
 			}
 
 			var buffer bytes.Buffer
-			io.Copy(&buffer, resp.Body)
+			if _, err := io.Copy(&buffer, resp.Body); err != nil {
+				return nil, &retry.ContinueRetry{Err: err}
+			}
 			return &buffer, nil
 		},
 	)
